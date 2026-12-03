@@ -95,9 +95,7 @@ class FormSubmissionController extends Controller
             abort(404);
         }
 
-        $downloadName = $doc['original_name'] ?? basename($doc['path']);
-
-        return Storage::disk('private_uploads')->download($doc['path'], $downloadName);
+        return $this->downloadPrivateFile($doc['path'], $doc['original_name'] ?? null);
     }
 
     public function export(Request $request)
