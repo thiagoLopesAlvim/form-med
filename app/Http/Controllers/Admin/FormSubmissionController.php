@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Exports\FormSubmissionsExport;
 use App\Http\Controllers\Controller;
 use App\Models\FormSubmission;
+use App\Models\LegalDocument;
+use App\Models\Setting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -70,6 +72,35 @@ class FormSubmissionController extends Controller
         ]);
     }
 
+    public function print(Request $request, FormSubmission $submission): View
+    {
+        abort_unless($request->user()->canAccess('form-med'), 403);
+
+        $personType = $submission->registration_type === 'pj' ? 'pj' : 'pf';
+        $documents = array_map(fn (array $document) => [
+            'label' => $document['title'],
+            'version' => $document['version'],
+            'text' => $document['text'],
+        ], LegalDocument::loadTermsDocuments()[$personType]);
+
+        return view('admin.submissions.print', [
+            'submission' => $submission,
+            'terms' => Setting::get("terms_{$personType}", ''),
+            'documents' => $documents,
+        ]);
+    }
+
+    public function toggleVerified(Request $request, FormSubmission $submission): RedirectResponse
+    {
+        abort_unless($request->user()->canAccess('form-med'), 403);
+
+        $submission->update([
+            'verified' => $request->boolean('verified'),
+        ]);
+
+        return back()->with('status', 'Status de verificação atualizado com sucesso.');
+    }
+
     public function destroy(FormSubmission $submission): RedirectResponse
     {
         if (is_array($submission->documents)) {
@@ -82,16 +113,22 @@ class FormSubmissionController extends Controller
 
         $submission->delete();
 
-        return redirect()->route('admin.submissions.index')->with('status', 'Registro excluído com sucesso.');
+        return redirect()->route('admin.submissions.index')->with('status', 'Registro exclu�do com sucesso.');
     }
 
-    public function download(FormSubmission $submission)
+    public function download(Request $request, FormSubmission $submission)
     {
-        $documents = is_array($submission->documents) ? $submission->documents : [];
-        $index = (int) request()->get('doc', 0);
-        $doc = $documents[$index] ?? null;
+        if ($request->query->has('required_doc')) {
+            $key = $request->query('required_doc');
+            $documents = is_array($submission->required_documents) ? $submission->required_documents : [];
+            $doc = is_string($key) ? ($documents[$key] ?? null) : null;
+        } else {
+            $index = $request->query('doc', '0');
+            $documents = is_array($submission->documents) ? $submission->documents : [];
+            $doc = is_string($index) && ctype_digit($index) ? ($documents[(int) $index] ?? null) : null;
+        }
 
-        if (!$doc || empty($doc['path']) || !Storage::disk('private_uploads')->exists($doc['path'])) {
+        if (!is_array($doc) || empty($doc['path']) || !Storage::disk('private_uploads')->exists($doc['path'])) {
             abort(404);
         }
 

@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\ComplianceDocument;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ComplianceDocumentController extends Controller
 {
@@ -20,7 +20,7 @@ class ComplianceDocumentController extends Controller
         return view('compliance.index', ['documentsByCategory' => $documents]);
     }
 
-    public function download(ComplianceDocument $complianceDocument): BinaryFileResponse
+    public function download(ComplianceDocument $complianceDocument): Response
     {
         abort_unless($complianceDocument->is_active, 404);
 
@@ -30,6 +30,9 @@ class ComplianceDocumentController extends Controller
             'Arquivo não encontrado.'
         );
 
-        return $this->downloadPrivateFile($complianceDocument->file_path, $complianceDocument->file_original_name);
+        return response()->download(
+            Storage::disk('private_uploads')->path($complianceDocument->file_path),
+            $complianceDocument->file_original_name
+        );
     }
 }

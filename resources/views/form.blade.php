@@ -37,12 +37,21 @@
             </div>
         @endif
 
-        <form action="{{ route('forms.submit', ['form' => $formSlug]) }}" method="POST" enctype="multipart/form-data" class="space-y-8" id="submission-form">
+        <div id="client-validation-error" role="alert" aria-live="assertive" class="hidden mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">
+            <p class="font-semibold">Não foi possível enviar o formulário.</p>
+            <p id="client-validation-error-message" class="mt-1 text-sm"></p>
+        </div>
+
+        <form action="{{ route('forms.submit', ['form' => $formSlug]) }}" method="POST" enctype="multipart/form-data" class="space-y-8" id="submission-form" novalidate>
             @csrf
+            <input type="hidden" name="submission_context" value="{{ $form['submission_context'] ?? 'public' }}">
+
+            @php $restrictRegistrationType = $form['restrict_registration_type'] ?? null; @endphp
 
             <div class="flex items-center gap-3 rounded-2xl border border-red-100 bg-red-50/80 p-4 text-sm font-semibold">
                 <button type="button" data-step-indicator="1" data-go-step="1" class="step-pill inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-red-900 shadow-sm transition cursor-pointer">Dados cadastrais</button>
                 <button type="button" data-step-indicator="2" data-go-step="2" class="step-pill inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-red-900 shadow-sm transition cursor-pointer">Compliance e Conflito de Interesses</button>
+                <button type="button" data-step-indicator="3" data-go-step="3" class="step-pill inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-red-900 shadow-sm transition cursor-pointer">Termos e Condições</button>
             </div>
 
             <div id="step-1" data-step="1" class="space-y-8">
@@ -52,14 +61,22 @@
                         <p class="block text-sm font-semibold text-slate-800">Tipo de cadastro</p>
                     </div>
                     <div class="flex flex-wrap gap-4">
-                        <label class="inline-flex items-center gap-2 text-slate-900 text-sm font-medium px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:border-red-200 hover:bg-red-50 transition">
-                            <input type="radio" name="registration_type" value="pj" {{ old('registration_type') === 'pj' ? 'checked' : '' }} required class="text-red-600 border-slate-300">
-                            <span>Pessoa Jurídica</span>
-                        </label>
-                        <label class="inline-flex items-center gap-2 text-slate-900 text-sm font-medium px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:border-red-200 hover:bg-red-50 transition">
-                            <input type="radio" name="registration_type" value="pf" {{ old('registration_type') === 'pf' ? 'checked' : '' }} required class="text-red-600 border-slate-300">
-                            <span>Pessoa Física</span>
-                        </label>
+                        @if($restrictRegistrationType === 'pj')
+                            <label class="inline-flex items-center gap-2 text-slate-900 text-sm font-medium px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:border-red-200 hover:bg-red-50 transition">
+                                <input type="radio" name="registration_type" value="pj" checked required class="text-red-600 border-slate-300">
+                                <span>Pessoa Jurídica</span>
+                            </label>
+                            <input type="hidden" name="registration_type" value="pj">
+                        @else
+                            <label class="inline-flex items-center gap-2 text-slate-900 text-sm font-medium px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:border-red-200 hover:bg-red-50 transition">
+                                <input type="radio" name="registration_type" value="pj" {{ old('registration_type') === 'pj' ? 'checked' : '' }} required class="text-red-600 border-slate-300">
+                                <span>Pessoa Jurídica</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2 text-slate-900 text-sm font-medium px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:border-red-200 hover:bg-red-50 transition">
+                                <input type="radio" name="registration_type" value="pf" {{ old('registration_type') === 'pf' ? 'checked' : '' }} required class="text-red-600 border-slate-300">
+                                <span>Pessoa Física</span>
+                            </label>
+                        @endif
                     </div>
                 </div>
 
@@ -115,6 +132,16 @@
                                     <input type="email" name="email" id="email" value="{{ old('email') }}" required
                                         class="block w-full rounded-2xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-500 focus:ring-red-500" placeholder="voce@email.com" />
                                 </div>
+                                <div class="space-y-2 rounded-xl border border-slate-100 bg-white/80 p-4 shadow-sm">
+                                    <label for="nacionalidade" class="block text-sm font-semibold text-slate-900">Nacionalidade</label>
+                                    <input type="text" name="nacionalidade" id="nacionalidade" value="{{ old('nacionalidade') }}" required
+                                        class="block w-full rounded-2xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-500 focus:ring-red-500" />
+                                </div>
+                                <div class="space-y-2 rounded-xl border border-slate-100 bg-white/80 p-4 shadow-sm">
+                                    <label for="profissao" class="block text-sm font-semibold text-slate-900">Profissão</label>
+                                    <input type="text" name="profissao" id="profissao" value="{{ old('profissao') }}" required
+                                        class="block w-full rounded-2xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-500 focus:ring-red-500" />
+                                </div>
                                 <div class="space-y-2 rounded-xl border border-slate-100 bg-white/80 p-4 shadow-sm pj-only">
                                     <label for="website" class="block text-sm font-semibold text-slate-900">Website</label>
                                     <input type="text" name="website" id="website" value="{{ old('website') }}"
@@ -138,16 +165,6 @@
                                     <label for="representante_legal_email" class="block text-sm font-semibold text-slate-900">E-mail do representante legal</label>
                                     <input type="email" name="representante_legal_email" id="representante_legal_email" value="{{ old('representante_legal_email') }}"
                                         class="block w-full rounded-2xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-500 focus:ring-red-500" placeholder="representante@email.com" />
-                                </div>
-                                <div class="space-y-2 rounded-xl border border-slate-100 bg-white/80 p-4 shadow-sm">
-                                    <label for="nacionalidade" class="block text-sm font-semibold text-slate-900">Nacionalidade</label>
-                                    <input type="text" name="nacionalidade" id="nacionalidade" value="{{ old('nacionalidade') }}" required
-                                        class="block w-full rounded-2xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-500 focus:ring-red-500" />
-                                </div>
-                                <div class="space-y-2 rounded-xl border border-slate-100 bg-white/80 p-4 shadow-sm">
-                                    <label for="profissao" class="block text-sm font-semibold text-slate-900">Profissão</label>
-                                    <input type="text" name="profissao" id="profissao" value="{{ old('profissao') }}" required
-                                        class="block w-full rounded-2xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-500 focus:ring-red-500" />
                                 </div>
                             </div>
                         </div>
@@ -218,9 +235,6 @@
                 @php
                     $docOptionsPj = [
                         'Cartão do CNPJ',
-                        'Contrato social',
-                        'Documentos pessoais dos representantes (CNH ou RG)',
-                        'Estatuto social',
                         'Ata de nomeação ou procuração com poderes específicos de representação',
                         'Qualificação técnica profissional ativa (ex. CRM)',
                         'Certificação de especialização profissional',
@@ -235,7 +249,6 @@
                         'Contrato com a VH ou minuta',
                     ];
                     $docOptionsPf = [
-                        'Documentos pessoais dos representantes (CNH ou RG)',
                         'Documentação de qualificação técnica profissional ativo (ex. CRM)',
                         'Certificação de especialização profissional (ex. diploma, certificação)',
                         'Minuta contratual (caso não tenha contrato formal para prestação de serviço, sinalizar)',
@@ -243,6 +256,38 @@
                 @endphp
 
                 <div class="rounded-2xl border border-slate-100 bg-white/90 p-6 shadow-sm space-y-4" data-step="1">
+                    <div class="mb-2">
+                        <h2 class="text-base font-bold text-slate-900">Documentação obrigatória</h2>
+                    </div>
+
+                    <div class="rounded-2xl border border-red-200 bg-red-50/60 p-5 shadow-sm pf-only">
+                        <div class="flex items-center gap-2" data-question>
+                            <span class="question-number"></span>
+                            <label for="personal_documents" class="text-sm font-semibold text-slate-900">Documentos pessoais (CNH ou RG) <span class="text-red-600">*</span></label>
+                        </div>
+                        <p class="mt-2 text-xs text-slate-600">Envie o documento pessoal obrigatório em PDF, JPG, PNG, DOC ou DOCX, com até 15MB.</p>
+                        <input type="file" name="required_documents[personal_documents]" id="personal_documents" required accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="mt-3 block w-full text-sm text-slate-700 file:mr-4 file:rounded-md file:border-0 file:bg-red-600 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-red-700" />
+                    </div>
+
+                    <div class="rounded-2xl border border-red-200 bg-red-50/60 p-5 shadow-sm space-y-5 pj-only">
+                        <div>
+                            <div class="flex items-center gap-2" data-question>
+                                <span class="question-number"></span>
+                                <label for="corporate_document" class="text-sm font-semibold text-slate-900">Contrato social ou Estatuto social <span class="text-red-600">*</span></label>
+                            </div>
+                            <p class="mt-2 text-xs text-slate-600">Envie um dos dois documentos em PDF, JPG, PNG, DOC ou DOCX, com até 15MB.</p>
+                            <input type="file" name="required_documents[corporate_document]" id="corporate_document" required accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="mt-3 block w-full text-sm text-slate-700 file:mr-4 file:rounded-md file:border-0 file:bg-red-600 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-red-700" />
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2" data-question>
+                                <span class="question-number"></span>
+                                <label for="legal_representative_document" class="text-sm font-semibold text-slate-900">Documento do representante legal (CNH ou RG) <span class="text-red-600">*</span></label>
+                            </div>
+                            <p class="mt-2 text-xs text-slate-600">Envie o documento do representante em PDF, JPG, PNG, DOC ou DOCX, com até 15MB.</p>
+                            <input type="file" name="required_documents[legal_representative_document]" id="legal_representative_document" required accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="mt-3 block w-full text-sm text-slate-700 file:mr-4 file:rounded-md file:border-0 file:bg-red-600 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-red-700" />
+                        </div>
+                    </div>
+
                     <div class="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm pf-only">
                         <div class="flex items-center gap-2" data-question>
                             <span class="question-number"></span>
@@ -303,19 +348,21 @@
             <div id="step-2" data-step="2" class="space-y-6 hidden">
                 <div class="space-y-4" data-step="2">
                     <div class="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm">
-                        <div class="flex items-center gap-2" data-question>
-                            <span class="question-number"></span>
-                            <p class="text-sm font-semibold text-slate-900">Compliance e conflito de interesses</p>
-                        </div>
                         <div class="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
                             A data de submissão será registrada automaticamente no envio: <strong>{{ now()->format('d/m/Y') }}</strong>
                         </div>
-                        <div class="mt-4">
-                            <p class="text-sm font-semibold text-slate-900">A empresa possui:</p>
+                    </div>
+
+                    <!-- Pergunta 1 -->
+                    <div class="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm">
+                        <div class="flex items-center gap-3 mb-4">
+                            <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white text-sm font-bold">1</span>
+                            <p class="text-sm font-semibold text-slate-900">A PJ/PF possui algum dos seguintes documentos ou programas?</p>
                         </div>
+                        <p class="text-xs text-slate-600 mb-3 italic">(Marque todas as opções aplicáveis.)</p>
                         @php
                             $policyOptions = [
-                                'Código de Ética/Conduta',
+                                'Código de Ética ou Conduta',
                                 'Programa de Compliance estruturado',
                                 'Canal de Denúncias',
                                 'Política Anticorrupção',
@@ -323,7 +370,7 @@
                                 'Política de Proteção de Dados (LGPD)',
                             ];
                         @endphp
-                        <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
                             @foreach ($policyOptions as $option)
                                 <label class="inline-flex items-start space-x-2 text-sm text-slate-700">
                                     <input type="checkbox" name="compliance_policies[]" value="{{ $option }}" {{ in_array($option, old('compliance_policies', [])) ? 'checked' : '' }} class="mt-0.5 text-red-600 border-slate-300">
@@ -337,12 +384,13 @@
                         </div>
                     </div>
 
-                     <div class="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm">
-                        <div class="flex items-center gap-2" data-question>
-                            <span class="question-number"></span>
-                            <label class="block text-sm font-semibold text-slate-900">Declara estar em conformidade com a Lei nº 12.846/2013 (Lei Anticorrupção)?</label>
+                    <!-- Pergunta 2 -->
+                    <div class="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm">
+                        <div class="flex items-center gap-3 mb-4">
+                            <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white text-sm font-bold">2</span>
+                            <label class="text-sm font-semibold text-slate-900">A PJ/PF declara estar em conformidade com a Lei nº 12.846/2013 (Lei Anticorrupção)?</label>
                         </div>
-                        <div class="mt-3 flex items-center space-x-4 text-sm text-slate-700">
+                        <div class="flex items-center space-x-6 text-sm text-slate-700">
                             <label class="inline-flex items-center space-x-2">
                                 <input type="radio" name="law_12846_compliant" value="1" {{ old('law_12846_compliant') === '1' ? 'checked' : '' }} class="text-red-600 border-slate-300">
                                 <span>Sim</span>
@@ -354,12 +402,13 @@
                         </div>
                     </div>
 
+                    <!-- Pergunta 3 -->
                     <div class="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm">
-                        <div class="flex items-center gap-2" data-question>
-                            <span class="question-number"></span>
-                            <label class="block text-sm font-semibold text-slate-900">Declara estar em conformidade com a Lei Geral de Proteção de Dados (LGPD)?</label>
+                        <div class="flex items-center gap-3 mb-4">
+                            <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white text-sm font-bold">3</span>
+                            <label class="text-sm font-semibold text-slate-900">A PJ/PF declara estar em conformidade com a Lei nº 13.709/2018 (Lei Geral de Proteção de Dados – LGPD)?</label>
                         </div>
-                        <div class="mt-3 flex items-center space-x-4 text-sm text-slate-700">
+                        <div class="flex items-center space-x-6 text-sm text-slate-700">
                             <label class="inline-flex items-center space-x-2">
                                 <input type="radio" name="lgpd_compliant" value="1" {{ old('lgpd_compliant') === '1' ? 'checked' : '' }} class="text-red-600 border-slate-300">
                                 <span>Sim</span>
@@ -371,15 +420,17 @@
                         </div>
                     </div>
 
+                    <!-- Pergunta 4 -->
                     <div class="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm">
-                        <div class="flex items-center gap-2" data-question>
-                            <span class="question-number"></span>
-                            <label class="block text-sm font-semibold text-slate-900">A empresa ou seus sócios já foram investigados ou condenados por:</label>
+                        <div class="flex items-center gap-3 mb-4">
+                            <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white text-sm font-bold">4</span>
+                            <p class="text-sm font-semibold text-slate-900">A PJ/PF ou, no caso de pessoa jurídica, algum de seus sócios, administradores ou representantes, já foi investigado ou condenado por algum dos fatos abaixo?</p>
                         </div>
+                        <p class="text-xs text-slate-600 mb-3 italic">(Marque todas as opções aplicáveis.)</p>
                         @php
                             $investigationOptions = ['Corrupção','Fraude','Lavagem de dinheiro','Crimes ambientais','Infrações trabalhistas graves','Não'];
                         @endphp
-                        <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
                             @foreach ($investigationOptions as $opt)
                                 <label class="inline-flex items-start space-x-2 text-sm text-slate-700">
                                     <input type="checkbox" name="investigated_for[]" value="{{ $opt }}" {{ in_array($opt, old('investigated_for', [])) ? 'checked' : '' }} class="mt-0.5 text-red-600 border-slate-300">
@@ -387,46 +438,49 @@
                                 </label>
                             @endforeach
                         </div>
-                        <div class="mt-3 space-y-2">
-                            <label class="block text-sm font-medium text-slate-800" for="conflict_roles_details">Caso positivo, favor detalhar</label>
-                            <textarea name="conflict_roles_details" id="conflict_roles_details" rows="2" class="block w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-400 focus:ring-red-400">{{ old('conflict_roles_details') }}</textarea>
+                        <div class="mt-4 space-y-2">
+                            <label class="block text-sm font-semibold text-slate-800" for="conflict_roles_details">Caso tenha assinalado qualquer opção diferente de "Não", descreva os detalhes:</label>
+                            <textarea name="conflict_roles_details" id="conflict_roles_details" rows="3" class="block w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-400 focus:ring-red-400" placeholder="Descreva os detalhes...">{{ old('conflict_roles_details') }}</textarea>
                         </div>
                     </div>
 
+                    <!-- Pergunta 5 -->
                     <div class="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm">
-                        <div class="flex items-center gap-2" data-question>
-                            <span class="question-number"></span>
-                            <p class="text-sm font-semibold text-slate-900">É (pessoa física), é sócio de pessoa jurídica, possui sócio ou administrador, que seja:</p>
+                        <div class="flex items-center gap-3 mb-4">
+                            <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white text-sm font-bold">5</span>
+                            <p class="text-sm font-semibold text-slate-900">A PJ/PF ou, no caso de pessoa jurídica, algum de seus sócios, administradores ou representantes, enquadra-se em alguma das situações abaixo?</p>
                         </div>
+                        <p class="text-xs text-slate-600 mb-3 italic">(Marque todas as opções aplicáveis.)</p>
                         @php
                             $conflictRoleOptions = [
-                                'Agente Público ou ex-Agente Público (últimos 5 anos)',
+                                'Agente Público',
+                                'Ex-Agente Público (nos últimos 5 anos)',
                                 'Pessoa Politicamente Exposta (PPE)',
-                                'Parente até 3º grau de Agente Público',
+                                'Parente até o 3º grau de Agente Público',
                                 'Nenhuma das opções acima',
                             ];
                         @endphp
-                        <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
                             @foreach ($conflictRoleOptions as $option)
                                 <label class="inline-flex items-start space-x-2 text-sm text-slate-700">
-                                    <input type="checkbox" name="conflict_roles[]" value="{{ $option }}" {{ in_array($option, old('conflict_roles', [])) ? 'checked' : '' }} class="mt-0.5 text-red-600 border-slate-300 conflict-role-option">
+                                    <input type="checkbox" name="conflict_roles[]" value="{{ $option }}" {{ in_array($option, old('conflict_roles', [])) ? 'checked' : '' }} class="mt-0.5 text-red-600 border-slate-300">
                                     <span>{{ $option }}</span>
                                 </label>
                             @endforeach
                         </div>
-                        <p class="mt-2 text-xs text-slate-500">Selecione uma opção.</p>
-                        <div class="mt-3 space-y-2">
-                            <label class="block text-sm font-medium text-slate-800" for="conflict_roles_details">Caso positivo, favor detalhar</label>
-                            <textarea name="conflict_roles_details" id="conflict_roles_details" rows="2" class="block w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-400 focus:ring-red-400">{{ old('conflict_roles_details') }}</textarea>
+                        <div class="mt-4 space-y-2">
+                            <label class="block text-sm font-semibold text-slate-800" for="conflict_roles_details">Caso positivo, informe os detalhes:</label>
+                            <textarea name="conflict_roles_details_q5" id="conflict_roles_details_q5" rows="3" class="block w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-400 focus:ring-red-400" placeholder="Informe os detalhes...">{{ old('conflict_roles_details_q5') }}</textarea>
                         </div>
                     </div>
 
+                    <!-- Pergunta 6 -->
                     <div class="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm">
-                        <div class="flex items-center gap-2" data-question>
-                            <span class="question-number"></span>
-                            <label class="block text-sm font-semibold text-slate-900">Possui cargo ou parentes em poder de decisão em órgãos públicos que tenham alguma relação com a nossa empresa?</label>
+                        <div class="flex items-center gap-3 mb-4">
+                            <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white text-sm font-bold">6</span>
+                            <p class="text-sm font-semibold text-slate-900">A PJ/PF ou, no caso de pessoa jurídica, algum de seus sócios, administradores ou representantes, ocupa cargo ou mantém vínculo familiar com pessoa em posição de decisão em órgão ou entidade pública que possua relação com a Vitória Hospitalar?</p>
                         </div>
-                        <div class="mt-3 flex items-center space-x-4 text-sm text-slate-700">
+                        <div class="flex items-center space-x-6 text-sm text-slate-700 mb-4">
                             <label class="inline-flex items-center space-x-2">
                                 <input type="radio" name="public_power_relatives" value="sim" {{ old('public_power_relatives') === 'sim' ? 'checked' : '' }} required class="text-red-600 border-slate-300">
                                 <span>Sim</span>
@@ -436,18 +490,19 @@
                                 <span>Não</span>
                             </label>
                         </div>
-                        <div class="mt-3 space-y-2">
-                            <label class="block text-sm font-medium text-slate-800" for="public_power_relatives_details">Detalhes (órgão/servidor)</label>
-                            <textarea name="public_power_relatives_details" id="public_power_relatives_details" rows="2" class="block w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-400 focus:ring-red-400">{{ old('public_power_relatives_details') }}</textarea>
+                        <div class="space-y-2">
+                            <label class="block text-sm font-semibold text-slate-800" for="public_power_relatives_details">Se sim, informe o órgão, cargo e/ou nome do servidor:</label>
+                            <textarea name="public_power_relatives_details" id="public_power_relatives_details" rows="3" class="block w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-400 focus:ring-red-400" placeholder="Informe os detalhes...">{{ old('public_power_relatives_details') }}</textarea>
                         </div>
                     </div>
 
+                    <!-- Pergunta 7 -->
                     <div class="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm">
-                        <div class="flex items-center gap-2" data-question>
-                            <span class="question-number"></span>
-                            <label class="block text-sm font-semibold text-slate-900">Possui relacionamento pessoal, familiar ou comercial com sócios, administradores ou colaboradores da empresa?</label>
+                        <div class="flex items-center gap-3 mb-4">
+                            <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white text-sm font-bold">7</span>
+                            <p class="text-sm font-semibold text-slate-900">A PJ/PF possui relacionamento pessoal, familiar ou comercial com sócios, administradores ou colaboradores da Vitória Hospitalar?</p>
                         </div>
-                        <div class="mt-3 flex items-center space-x-4 text-sm text-slate-700">
+                        <div class="flex items-center space-x-6 text-sm text-slate-700 mb-4">
                             <label class="inline-flex items-center space-x-2">
                                 <input type="radio" name="internal_relationships" value="sim" {{ old('internal_relationships') === 'sim' ? 'checked' : '' }} required class="text-red-600 border-slate-300">
                                 <span>Sim</span>
@@ -457,18 +512,19 @@
                                 <span>Não</span>
                             </label>
                         </div>
-                        <div class="mt-3 space-y-2">
-                            <label class="block text-sm font-medium text-slate-800" for="internal_relationships_details">Detalhes (área/pessoa)</label>
-                            <textarea name="internal_relationships_details" id="internal_relationships_details" rows="2" class="block w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-400 focus:ring-red-400">{{ old('internal_relationships_details') }}</textarea>
+                        <div class="space-y-2">
+                            <label class="block text-sm font-semibold text-slate-800" for="internal_relationships_details">Se sim, informe a pessoa, área e a natureza do relacionamento:</label>
+                            <textarea name="internal_relationships_details" id="internal_relationships_details" rows="3" class="block w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-400 focus:ring-red-400" placeholder="Informe os detalhes...">{{ old('internal_relationships_details') }}</textarea>
                         </div>
                     </div>
 
+                    <!-- Pergunta 8 -->
                     <div class="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm">
-                        <div class="flex items-center gap-2" data-question>
-                            <span class="question-number"></span>
-                            <label class="block text-sm font-semibold text-slate-900">Possui participação societária direta ou indireta com a empresa?</label>
+                        <div class="flex items-center gap-3 mb-4">
+                            <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white text-sm font-bold">8</span>
+                            <p class="text-sm font-semibold text-slate-900">A PJ/PF ou, no caso de pessoa jurídica, seus sócios ou administradores, possuem participação societária, direta ou indireta, na Vitória Hospitalar?</p>
                         </div>
-                        <div class="mt-3 flex items-center space-x-4 text-sm text-slate-700">
+                        <div class="flex items-center space-x-6 text-sm text-slate-700 mb-4">
                             <label class="inline-flex items-center space-x-2">
                                 <input type="radio" name="employee_shareholding" value="sim" {{ old('employee_shareholding') === 'sim' ? 'checked' : '' }} required class="text-red-600 border-slate-300">
                                 <span>Sim</span>
@@ -478,18 +534,19 @@
                                 <span>Não</span>
                             </label>
                         </div>
-                        <div class="mt-3 space-y-2">
-                            <label class="block text-sm font-medium text-slate-800" for="employee_shareholding_details">Detalhes</label>
-                            <textarea name="employee_shareholding_details" id="employee_shareholding_details" rows="2" class="block w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-400 focus:ring-red-400">{{ old('employee_shareholding_details') }}</textarea>
+                        <div class="space-y-2">
+                            <label class="block text-sm font-semibold text-slate-800" for="employee_shareholding_details">Se sim, informe os detalhes:</label>
+                            <textarea name="employee_shareholding_details" id="employee_shareholding_details" rows="3" class="block w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-400 focus:ring-red-400" placeholder="Informe os detalhes...">{{ old('employee_shareholding_details') }}</textarea>
                         </div>
                     </div>
 
+                    <!-- Pergunta 9 -->
                     <div class="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm">
-                        <div class="flex items-center gap-2" data-question>
-                            <span class="question-number"></span>
-                            <label class="block text-sm font-semibold text-slate-900">Possui relacionamento pessoal, familiar ou comercial com sócios, administradores ou colaboradores de empresas concorrentes?</label>
+                        <div class="flex items-center gap-3 mb-4">
+                            <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white text-sm font-bold">9</span>
+                            <p class="text-sm font-semibold text-slate-900">A PJ/PF possui relacionamento pessoal, familiar ou comercial com sócios, administradores ou colaboradores de empresas concorrentes da Vitória Hospitalar?</p>
                         </div>
-                        <div class="mt-3 flex items-center space-x-4 text-sm text-slate-700">
+                        <div class="flex items-center space-x-6 text-sm text-slate-700 mb-4">
                             <label class="inline-flex items-center space-x-2">
                                 <input type="radio" name="competitor_relationships" value="sim" {{ old('competitor_relationships') === 'sim' ? 'checked' : '' }} required class="text-red-600 border-slate-300">
                                 <span>Sim</span>
@@ -499,18 +556,19 @@
                                 <span>Não</span>
                             </label>
                         </div>
-                        <div class="mt-3 space-y-2">
-                            <label class="block text-sm font-medium text-slate-800" for="competitor_relationships_details">Detalhes</label>
-                            <textarea name="competitor_relationships_details" id="competitor_relationships_details" rows="2" class="block w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-400 focus:ring-red-400">{{ old('competitor_relationships_details') }}</textarea>
+                        <div class="space-y-2">
+                            <label class="block text-sm font-semibold text-slate-800" for="competitor_relationships_details">Se sim, informe os detalhes:</label>
+                            <textarea name="competitor_relationships_details" id="competitor_relationships_details" rows="3" class="block w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-400 focus:ring-red-400" placeholder="Informe os detalhes...">{{ old('competitor_relationships_details') }}</textarea>
                         </div>
                     </div>
 
+                    <!-- Pergunta 10 -->
                     <div class="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm">
-                        <div class="flex items-center gap-2" data-question>
-                            <span class="question-number"></span>
-                            <label class="block text-sm font-semibold text-slate-900">Possui qualquer situação que possa caracterizar conflito de interesses real, potencial ou aparente?</label>
+                        <div class="flex items-center gap-3 mb-4">
+                            <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white text-sm font-bold">10</span>
+                            <p class="text-sm font-semibold text-slate-900">Existe qualquer situação envolvendo a PJ/PF que possa caracterizar conflito de interesses real, potencial ou aparente em relação à Vitória Hospitalar?</p>
                         </div>
-                        <div class="mt-3 flex items-center space-x-4 text-sm text-slate-700">
+                        <div class="flex items-center space-x-6 text-sm text-slate-700">
                             <label class="inline-flex items-center space-x-2">
                                 <input type="radio" name="conflict_situation" value="sim" {{ old('conflict_situation') === 'sim' ? 'checked' : '' }} required class="text-red-600 border-slate-300">
                                 <span>Sim</span>
@@ -519,10 +577,6 @@
                                 <input type="radio" name="conflict_situation" value="nao" {{ old('conflict_situation') === 'nao' ? 'checked' : '' }} required class="text-red-600 border-slate-300">
                                 <span>Não</span>
                             </label>
-                        </div>
-                        <div class="mt-3 space-y-2">
-                            <label class="block text-sm font-medium text-slate-800" for="conflict_situation_details">Detalhes</label>
-                            <textarea name="conflict_situation_details" id="conflict_situation_details" rows="2" class="block w-full rounded-xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm focus:border-red-400 focus:ring-red-400">{{ old('conflict_situation_details') }}</textarea>
                         </div>
                     </div>
 
@@ -576,6 +630,85 @@
 
                 <div class="flex items-center justify-between">
                     <button type="button" id="previous-step" class="inline-flex items-center px-5 py-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold shadow-sm hover:border-red-200 hover:text-red-800 focus:outline-none focus:ring-2 focus:ring-red-300 focus:ring-offset-2 focus:ring-offset-white transition">Voltar</button>
+                    <button type="button" id="next-to-terms" class="inline-flex items-center px-6 py-3 rounded-xl bg-red-600 text-white font-semibold shadow-lg hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-300 focus:ring-offset-2 focus:ring-offset-white transition">Avançar para termos</button>
+                </div>
+            </div>
+
+            <div id="step-3" data-step="3" class="space-y-6 hidden">
+                @php
+                    $termsDocumentDefinitions = [
+                        ['key' => 'code_of_conduct', 'label' => 'Código de conduta'],
+                        ['key' => 'integrity_policy', 'label' => 'Política de integridade'],
+                        ['key' => 'data_protection', 'label' => 'Termo de proteção de dados pessoais - LGPD'],
+                    ];
+
+                    $termsDocumentsByType = [
+                        'pf' => [
+                            'code_of_conduct' => $code_of_conduct_pf ?? '',
+                            'integrity_policy' => $integrity_policy_pf ?? '',
+                            'data_protection' => $data_protection_pf ?? '',
+                        ],
+                        'pj' => [
+                            'code_of_conduct' => $code_of_conduct_pj ?? '',
+                            'integrity_policy' => $integrity_policy_pj ?? '',
+                            'data_protection' => $data_protection_pj ?? '',
+                        ],
+                    ];
+                @endphp
+
+                <div class="rounded-2xl border border-slate-100 bg-white/90 p-6 shadow-sm space-y-5">
+                    <div class="flex items-center gap-2" data-question>
+                        <span class="question-number"></span>
+                        <p class="block text-sm font-semibold text-slate-800">Termos e Condições</p>
+                    </div>
+
+                    @foreach(['pf', 'pj'] as $personType)
+                        @php
+                            $typeContainerClass = $personType === 'pf' ? 'pf-only' : 'pj-only';
+                        @endphp
+                        <div class="{{ $typeContainerClass }} rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-5">
+                            @foreach($termsDocumentDefinitions as $document)
+                                @php
+                                    $documentKey = $document['key'];
+                                    $value = (string) ($termsDocumentsByType[$personType][$documentKey] ?? '');
+                                    $hasContent = trim($value) !== '';
+                                @endphp
+                                <div class="rounded-xl border border-slate-200 bg-white p-4">
+                                    <label class="block text-base font-bold text-slate-900 mb-3">{{ $document['label'] }}</label>
+                                    <div class="max-h-[280px] overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-4">
+                                        @if($hasContent)
+                                            <pre class="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 font-sans">{{ $value }}</pre>
+                                        @else
+                                            <p class="text-sm leading-relaxed text-amber-700">Conteúdo indisponível no momento. O aceite deste documento continua obrigatório para concluir o envio.</p>
+                                        @endif
+                                    </div>
+                                    <label class="mt-4 flex items-start gap-3 text-sm text-slate-800">
+                                        <input type="checkbox" name="document_acceptances[{{ $documentKey }}]" value="1" required class="mt-1 h-4 w-4 rounded border-slate-300 text-red-600 focus:ring-red-500">
+                                        <span>Li e aceito este documento.</span>
+                                    </label>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endforeach
+
+                    <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                        <label class="flex items-start gap-3 text-sm text-slate-800">
+                            <input type="checkbox" name="representation_authority_accepted" id="representation_authority_accepted" value="1" required class="mt-1 h-4 w-4 rounded border-slate-300 text-red-600 focus:ring-red-500">
+                            <span>Declaro que possuo poderes de representação da pessoa jurídica acima qualificada para fins deste aceite, nos termos de contrato social, procuração ou ata de eleição.</span>
+                        </label>
+                    </div>
+
+                    @error('document_acceptances')
+                        <p class="text-xs text-red-600">Você precisa marcar cada documento após ler o conteúdo.</p>
+                    @enderror
+                    @error('representation_authority_accepted')
+                        <p class="text-xs text-red-600">Você precisa confirmar que possui poderes de representação para este aceite.</p>
+                    @enderror
+                    <p id="document-acceptance-error" class="hidden text-xs text-red-600">Você precisa marcar os documentos ativos e confirmar os poderes de representação para enviar.</p>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <button type="button" id="previous-to-step-2" class="inline-flex items-center px-5 py-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold shadow-sm hover:border-red-200 hover:text-red-800 focus:outline-none focus:ring-2 focus:ring-red-300 focus:ring-offset-2 focus:ring-offset-white transition">Voltar</button>
                     <button type="submit" class="inline-flex items-center px-6 py-3 rounded-xl bg-red-600 text-white font-semibold shadow-lg hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-300 focus:ring-offset-2 focus:ring-offset-white transition">Enviar formulário</button>
                 </div>
             </div>
@@ -588,13 +721,29 @@
         const form = document.getElementById('submission-form');
         if (!form) return;
 
-        const stepPanels = [1, 2]
+        const stepPanels = [1, 2, 3]
             .map((step) => document.getElementById(`step-${step}`))
             .filter(Boolean);
         const indicators = Array.from(form.querySelectorAll('[data-step-indicator]'));
         const nextBtn = document.getElementById('next-step');
         const prevBtn = document.getElementById('previous-step');
+        const nextToTermsBtn = document.getElementById('next-to-terms');
+        const prevToStep2Btn = document.getElementById('previous-to-step-2');
+        const clientValidationError = document.getElementById('client-validation-error');
+        const clientValidationErrorMessage = document.getElementById('client-validation-error-message');
         let currentStep = 1;
+
+        const showClientValidationError = (message) => {
+            if (!clientValidationError || !clientValidationErrorMessage) return;
+
+            clientValidationErrorMessage.textContent = message;
+            clientValidationError.classList.remove('hidden');
+            clientValidationError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+
+        const clearClientValidationError = () => {
+            clientValidationError?.classList.add('hidden');
+        };
 
         const getRegistrationType = () => form.querySelector('input[name="registration_type"]:checked')?.value;
 
@@ -778,6 +927,7 @@
 
         const setVisibilityAndState = (selector, visible) => {
             form.querySelectorAll(selector).forEach((el) => {
+                el.classList.toggle('hidden', !visible);
                 el.style.display = visible ? '' : 'none';
                 if (el.matches('input, select, textarea')) {
                     el.disabled = !visible;
@@ -909,6 +1059,20 @@
             });
         }
 
+        if (nextToTermsBtn) {
+            nextToTermsBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                navigateToStep(3);
+            });
+        }
+
+        if (prevToStep2Btn) {
+            prevToStep2Btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                navigateToStep(2);
+            });
+        }
+
         indicators.forEach((indicator) => {
             indicator.addEventListener('click', () => {
                 const targetStep = Number(indicator.dataset.goStep);
@@ -970,10 +1134,41 @@
         }
 
         form.addEventListener('submit', (e) => {
+            const documentAcceptanceError = document.getElementById('document-acceptance-error');
+            const documentAcceptanceInputs = Array
+                .from(document.querySelectorAll('input[name^="document_acceptances"][type="checkbox"]'))
+                .filter((input) => !input.disabled && isEnabledForType(input));
+            const representationAuthorityInput = document.getElementById('representation_authority_accepted');
+
+            const allDocumentAcceptancesChecked = documentAcceptanceInputs.length > 0 && documentAcceptanceInputs.every((input) => input.checked);
+            const representationAuthorityChecked = !representationAuthorityInput || representationAuthorityInput.disabled || representationAuthorityInput.checked;
+
+            if (!allDocumentAcceptancesChecked || !representationAuthorityChecked) {
+                e.preventDefault();
+                showStep(3);
+                showClientValidationError('Revise os termos e condições e confirme todos os aceites obrigatórios.');
+                if (documentAcceptanceError) {
+                    documentAcceptanceError.classList.remove('hidden');
+                }
+                if (!allDocumentAcceptancesChecked) {
+                    const firstUnchecked = documentAcceptanceInputs.find((input) => !input.checked);
+                    firstUnchecked?.focus();
+                } else if (representationAuthorityInput && !representationAuthorityInput.checked) {
+                    representationAuthorityInput.focus();
+                }
+                return;
+            }
+
+            if (documentAcceptanceError) {
+                documentAcceptanceError.classList.add('hidden');
+            }
+            clearClientValidationError();
+
             const invalidFields = validateForm();
             if (invalidFields.length > 0) {
                 e.preventDefault();
                 showStep(getStepForField(invalidFields[0]));
+                showClientValidationError('Revise os campos obrigatórios destacados antes de enviar o formulário.');
                 invalidFields[0].focus();
                 return;
             }
@@ -984,6 +1179,7 @@
                 const fileInput = document.getElementById('documents');
                 if (fileInput) {
                     showStep(getStepForField(fileInput));
+                    showClientValidationError('Revise os arquivos anexados antes de enviar o formulário.');
                     fileInput.focus();
                 }
                 return;
@@ -1003,6 +1199,7 @@
                     markFieldValidity(cpfInput, true);
                     if (cpfError) cpfError.classList.remove('hidden');
                     showStep(getStepForField(cpfInput));
+                    showClientValidationError('Informe um CPF válido antes de enviar o formulário.');
                     cpfInput.focus();
                     return;
                 }
@@ -1016,6 +1213,7 @@
                     markFieldValidity(cnpjInput, true);
                     if (cnpjError) cnpjError.classList.remove('hidden');
                     showStep(getStepForField(cnpjInput));
+                    showClientValidationError('Informe um CNPJ válido antes de enviar o formulário.');
                     cnpjInput.focus();
                     return;
                 }
@@ -1029,6 +1227,7 @@
                     markFieldValidity(legalCpfInput, true);
                     if (legalCpfError) legalCpfError.classList.remove('hidden');
                     showStep(getStepForField(legalCpfInput));
+                    showClientValidationError('Informe um CPF válido para o representante legal antes de enviar o formulário.');
                     legalCpfInput.focus();
                     return;
                 }

@@ -53,6 +53,8 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
         Route::get('submissions', [AdminFormSubmissionController::class, 'index'])->name('submissions.index');
         Route::get('submissions/export', [AdminFormSubmissionController::class, 'export'])->name('submissions.export');
         Route::get('submissions/{submission}', [AdminFormSubmissionController::class, 'show'])->name('submissions.show');
+        Route::get('submissions/{submission}/print', [AdminFormSubmissionController::class, 'print'])->name('submissions.print');
+        Route::post('submissions/{submission}/toggle-verified', [AdminFormSubmissionController::class, 'toggleVerified'])->name('submissions.toggle-verified');
         Route::delete('submissions/{submission}', [AdminFormSubmissionController::class, 'destroy'])->name('submissions.destroy');
         Route::get('submissions/{submission}/download', [AdminFormSubmissionController::class, 'download'])->name('submissions.download');
 

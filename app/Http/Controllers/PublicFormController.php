@@ -3,10 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\FormSubmission;
+use App\Models\LegalDocument;
+use App\Models\Setting;
 use App\Rules\Cnpj;
 use App\Rules\Cpf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class PublicFormController extends Controller
@@ -29,8 +33,25 @@ class PublicFormController extends Controller
     public function show(string $form): View
     {
         $formConfig = $this->availableForm($form);
+        $termsDocuments = LegalDocument::loadTermsDocuments();
 
-        return view($formConfig['view'], ['form' => $formConfig]);
+        return view($formConfig['view'], [
+            'form' => $formConfig,
+            'terms_pf' => Setting::get('terms_pf', ''),
+            'terms_pj' => Setting::get('terms_pj', ''),
+            'code_of_conduct_pf' => $termsDocuments['pf']['code_of_conduct']['text'],
+            'code_of_conduct_pj' => $termsDocuments['pj']['code_of_conduct']['text'],
+            'integrity_policy_pf' => $termsDocuments['pf']['integrity_policy']['text'],
+            'integrity_policy_pj' => $termsDocuments['pj']['integrity_policy']['text'],
+            'data_protection_pf' => $termsDocuments['pf']['data_protection']['text'],
+            'data_protection_pj' => $termsDocuments['pj']['data_protection']['text'],
+            'code_of_conduct_version_pf' => $termsDocuments['pf']['code_of_conduct']['version'],
+            'code_of_conduct_version_pj' => $termsDocuments['pj']['code_of_conduct']['version'],
+            'integrity_policy_version_pf' => $termsDocuments['pf']['integrity_policy']['version'],
+            'integrity_policy_version_pj' => $termsDocuments['pj']['integrity_policy']['version'],
+            'data_protection_version_pf' => $termsDocuments['pf']['data_protection']['version'],
+            'data_protection_version_pj' => $termsDocuments['pj']['data_protection']['version'],
+        ]);
     }
 
     public function success(string $form): View
@@ -43,12 +64,34 @@ class PublicFormController extends Controller
     public function submit(Request $request, string $form): RedirectResponse
     {
         $formConfig = $this->availableForm($form);
-        $registrationType = (string) ($request->input('tipo_pessoa') ?: $request->input('registration_type') ?: 'pf');
-        $request->merge(['registration_type' => $registrationType]);
+        $submissionContext = (string) ($request->input('submission_context') ?: $formConfig['submission_context'] ?? 'public');
+        $registrationType = (string) ($request->input('tipo_pessoa') ?: $request->input('registration_type') ?: (($formConfig['restrict_registration_type'] ?? null) === 'pj' ? 'pj' : 'pf'));
+
+        if ($submissionContext === 'rh') {
+            $registrationType = 'pj';
+        }
+
+        $request->merge([
+            'registration_type' => $registrationType,
+            'submission_context' => $submissionContext,
+        ]);
 
         $rules = $this->rulesForForm($request, $formConfig);
 
-        $validated = $request->validate($rules);
+        try {
+            $validated = $request->validate($rules);
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            Log::warning('Form submission validation failed', [
+                'form' => $form,
+                'submission_context' => $submissionContext,
+                'registration_type' => $registrationType,
+                'errors' => $exception->errors(),
+                'payload' => $request->except(['password', 'required_documents', 'documents']),
+                'ip' => $request->ip() ?: $request->server('REMOTE_ADDR'),
+            ]);
+
+            throw $exception;
+        }
 
         $investigatedFor = $validated['investigated_for'] ?? [];
         if (is_array($investigatedFor)) {
@@ -64,9 +107,42 @@ class PublicFormController extends Controller
             ];
         }
 
-        FormSubmission::create([
-            'form_type' => $formConfig['form_type'] ?? $formConfig['slug'],
-            'registration_type' => $registrationType,
+        $classification = $this->resolveClassification($request, $registrationType);
+        if ($classification === null) {
+            Log::warning('Form submission classification missing or invalid', [
+                'form' => $form,
+                'form_type' => $formConfig['form_type'] ?? $formConfig['slug'],
+                'submission_context' => $submissionContext,
+                'registration_type' => $registrationType,
+                'raw_classification' => $request->input('classification'),
+                'payload_keys' => array_keys($request->all()),
+                'ip' => $request->ip() ?: $request->server('REMOTE_ADDR'),
+            ]);
+        }
+
+        $requiredDocuments = [];
+        foreach ($request->file('required_documents', []) as $key => $file) {
+            $path = $file->store('', 'private_uploads');
+            $requiredDocuments[$key] = [
+                'path' => $path,
+                'original_name' => $file->getClientOriginalName(),
+            ];
+        }
+
+        $submittedLocation = $request->header('CF-IPCountry')
+            ?: $request->header('X-Country-Code')
+            ?: $request->header('X-Vercel-IP-Country')
+            ?: 'Localização não informada';
+
+        try {
+            $submission = FormSubmission::create([
+                'submission_hash' => strtoupper((string) Str::uuid()),
+                'submitted_ip' => $request->ip() ?: $request->server('REMOTE_ADDR'),
+                'submitted_location' => $submittedLocation,
+                'verified' => false,
+                'form_type' => $formConfig['form_type'] ?? $formConfig['slug'],
+                'registration_type' => $registrationType,
+                'classification' => $classification,
             'nome' => $validated['nome'],
             'cpf' => $validated['cpf'] ?? null,
             'razao_social' => $validated['razao_social'] ?? null,
@@ -117,10 +193,66 @@ class PublicFormController extends Controller
             'testemunha_nome' => $validated['testemunha_nome'] ?? null,
             'testemunha_email' => $validated['testemunha_email'] ?? null,
             'compliance_aceito_em' => now(),
-            'documents' => $storedDocs,
-        ]);
+                'documents' => $storedDocs,
+                'required_documents' => $requiredDocuments,
+            ]);
 
-        return redirect()->route('forms.success', ['form' => $formConfig['slug']]);
+            Log::info('Form submission stored successfully', [
+                'submission_id' => $submission->id,
+                'form' => $form,
+                'form_type' => $formConfig['form_type'] ?? $formConfig['slug'],
+                'registration_type' => $registrationType,
+                'classification' => $classification,
+                'submission_context' => $submissionContext,
+                'ip' => $request->ip() ?: $request->server('REMOTE_ADDR'),
+            ]);
+
+            return redirect()->route('forms.success', ['form' => $formConfig['slug']]);
+        } catch (\Throwable $exception) {
+            Log::error('Form submission creation failed', [
+                'form' => $form,
+                'form_type' => $formConfig['form_type'] ?? $formConfig['slug'],
+                'submission_context' => $submissionContext,
+                'registration_type' => $registrationType,
+                'classification' => $classification,
+                'payload' => $request->except(['password', 'required_documents', 'documents']),
+                'ip' => $request->ip() ?: $request->server('REMOTE_ADDR'),
+                'message' => $exception->getMessage(),
+                'trace' => $exception->getTraceAsString(),
+            ]);
+
+            throw $exception;
+        }
+    }
+
+    private function resolveClassification(Request $request, string $registrationType): ?string
+    {
+        $source = strtolower((string) ($request->input('submission_context') ?: $request->input('source') ?: 'public'));
+        $rawClassification = $request->input('classification');
+
+        $normalized = FormSubmission::normalizeClassification(
+            is_string($rawClassification) ? $rawClassification : null,
+            $registrationType,
+            $source
+        );
+
+        if ($normalized !== null) {
+            return $normalized;
+        }
+
+        if ($source === 'rh') {
+            return 'pj-rh';
+        }
+
+        if ($registrationType === 'pj') {
+            return 'pj';
+        }
+
+        if ($registrationType === 'pf') {
+            return 'pf';
+        }
+
+        return null;
     }
 
     private function rulesForForm(Request $request, array $formConfig): array
@@ -150,6 +282,8 @@ class PublicFormController extends Controller
             'mensagem' => ['nullable', 'string'],
             'doc_checklist' => ['nullable', 'array'],
             'doc_checklist.*' => ['string', 'max:255'],
+            'required_documents' => ['required', 'array'],
+            'required_documents.*' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:15360'],
             'compliance_policies' => ['nullable', 'array'],
             'compliance_policies.*' => ['string', 'max:255'],
             'investigated_for' => ['nullable', 'array'],
@@ -179,18 +313,29 @@ class PublicFormController extends Controller
             'legal_representative_cpf' => ['required', 'string', 'max:50', new Cpf],
             'legal_representative_role' => ['nullable', 'string', 'max:255'],
             'legal_representative_date' => ['required', 'date'],
+            'document_acceptances' => ['required', 'array'],
+            'document_acceptances.code_of_conduct' => ['accepted'],
+            'document_acceptances.integrity_policy' => ['accepted'],
+            'document_acceptances.data_protection' => ['accepted'],
+            'representation_authority_accepted' => ['accepted'],
             'compliance_aceito_em' => ['prohibited'],
-            'documents' => ['required', 'array', 'min:1'],
+            'documents' => ['nullable', 'array'],
             'documents.*' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx,zip,rar,7z', 'max:15360'],
         ];
 
-        $registrationType = (string) ($request->input('tipo_pessoa') ?: $request->input('registration_type') ?: 'pf');
+        $submissionContext = (string) ($request->input('submission_context') ?: $formConfig['submission_context'] ?? 'public');
+        $registrationType = (string) ($request->input('tipo_pessoa') ?: $request->input('registration_type') ?: (($formConfig['restrict_registration_type'] ?? null) === 'pj' ? 'pj' : 'pf'));
+
+        if ($submissionContext === 'rh') {
+            $registrationType = 'pj';
+        }
 
         if ($registrationType === 'pf') {
             $rules['cpf'][0] = 'required';
             $rules['testemunha_nome'][0] = 'required';
             $rules['testemunha_email'][0] = 'required';
             $rules['testemunha_email'][1] = 'email';
+            $rules['required_documents.personal_documents'] = ['required', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:15360'];
         }
 
         if ($registrationType === 'pj') {
@@ -203,6 +348,8 @@ class PublicFormController extends Controller
             $rules['testemunha_email'][0] = 'required';
             $rules['testemunha_email'][1] = 'email';
             $rules['dados_bancarios'][0] = 'required';
+            $rules['required_documents.corporate_document'] = ['required', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:15360'];
+            $rules['required_documents.legal_representative_document'] = ['required', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:15360'];
         }
 
         if (!empty($formConfig['validation_rules'])) {
@@ -214,18 +361,64 @@ class PublicFormController extends Controller
 
     private function availableForm(string $slug): array
     {
-        $forms = $this->formsCatalog();
-        $form = $forms[$slug] ?? null;
+        if (\Illuminate\Support\Facades\Schema::hasTable('custom_forms')) {
+            if (\App\Models\CustomForm::count() === 0) {
+                (new \Database\Seeders\TransferExistingFormsSeeder())->run();
+            }
 
-        if (!$form || ($form['status'] ?? 'online') !== 'online') {
-            abort(404);
+            $customForm = \App\Models\CustomForm::where('slug', $slug)->with(['steps.fields'])->first();
+
+            if ($customForm) {
+                $view = $customForm->slug === 'regime-tributario' ? 'tax-regime-form' : 'form';
+                return [
+                    'slug' => $customForm->slug,
+                    'title' => $customForm->title,
+                    'description' => $customForm->description,
+                    'status' => $customForm->status,
+                    'view' => $view,
+                    'form_type' => $customForm->slug,
+                    'submission_context' => $customForm->submission_context ?? 'public',
+                    'restrict_registration_type' => $customForm->restrict_registration_type,
+                    'is_multi_step' => $customForm->is_multi_step,
+                    'model' => $customForm,
+                ];
+            }
         }
+
+        $form = config("forms.{$slug}");
+
+        abort_unless($form, 404, 'Formulário não encontrado.');
 
         return array_merge($form, ['slug' => $slug]);
     }
 
     private function formsCatalog(): array
     {
+        if (\Illuminate\Support\Facades\Schema::hasTable('custom_forms')) {
+            if (\App\Models\CustomForm::count() === 0) {
+                (new \Database\Seeders\TransferExistingFormsSeeder())->run();
+            }
+
+            $dbForms = \App\Models\CustomForm::online()->get();
+
+            if ($dbForms->isNotEmpty()) {
+                $catalog = [];
+                foreach ($dbForms as $form) {
+                    $catalog[$form->slug] = [
+                        'title' => $form->title,
+                        'description' => $form->description,
+                        'status' => $form->status,
+                        'view' => $form->slug === 'regime-tributario' ? 'tax-regime-form' : 'form',
+                        'form_type' => $form->slug,
+                        'submission_context' => $form->submission_context,
+                        'restrict_registration_type' => $form->restrict_registration_type,
+                    ];
+                }
+                return $catalog;
+            }
+        }
+
         return config('forms', []);
     }
+
 }

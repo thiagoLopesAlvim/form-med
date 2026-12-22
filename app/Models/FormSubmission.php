@@ -4,14 +4,49 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class FormSubmission extends Model
 {
+    public static function normalizeClassification(?string $classification, ?string $registrationType = null, ?string $source = null): ?string
+    {
+        $normalized = is_string($classification) ? strtolower(trim($classification)) : null;
+
+        return match (true) {
+            in_array($normalized, ['pj-rh', 'pj_colaborador', 'pj colaborador', 'pj_colab', 'rh'], true) => 'pj-rh',
+            in_array($normalized, ['pj', 'pj_diverso', 'pj diverso', 'diverso'], true) => 'pj',
+            in_array($normalized, ['pf', 'pf pessoa fisica', 'pessoa fisica'], true) => 'pf',
+            default => match (true) {
+                ($source !== null && strtolower((string) $source) === 'rh') || ($registrationType !== null && strtolower((string) $registrationType) === 'pj' && strtolower((string) $source) === 'rh') => 'pj-rh',
+                strtolower((string) ($registrationType ?? '')) === 'pj' => 'pj',
+                strtolower((string) ($registrationType ?? '')) === 'pf' => 'pf',
+                default => null,
+            },
+        };
+    }
+
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $submission): void {
+            $submission->submission_hash ??= strtoupper((string) Str::uuid());
+            $submission->submitted_ip ??= request()->ip() ?: request()->server('REMOTE_ADDR') ?: '0.0.0.0';
+            $submission->submitted_location ??= request()->header('CF-IPCountry')
+                ?: request()->header('X-Country-Code')
+                ?: request()->header('X-Vercel-IP-Country')
+                ?: 'Localização não informada';
+        });
+    }
+
     protected $fillable = [
+        'submission_hash',
+        'submitted_ip',
+        'submitted_location',
+        'verified',
         'form_type',
         'registration_type',
+        'classification',
         'nome',
         'cpf',
         'razao_social',
@@ -63,10 +98,13 @@ class FormSubmission extends Model
         'legal_representative_date',
         'compliance_aceito_em',
         'documents',
+        'required_documents',
     ];
 
     protected $casts = [
+        'verified' => 'boolean',
         'documents' => 'array',
+        'required_documents' => 'array',
         'doc_checklist' => 'array',
         'compliance_policies' => 'array',
         'conflict_roles' => 'array',
